@@ -1,0 +1,1387 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Rock & Roll Bingo AI Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:ital,wght@0,700;1,700&display=swap">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --black: #0a0a0a;
+    --deep: #111115;
+    --surface: #18181f;
+    --card: #1f1f28;
+    --card2: #25252f;
+    --border: rgba(255,255,255,0.08);
+    --border2: rgba(255,255,255,0.14);
+    --red: #e8233a;
+    --red-dim: #8a1422;
+    --amber: #f59e0b;
+    --amber-dim: #78510a;
+    --green: #22c55e;
+    --green-dim: #145e30;
+    --blue: #3b82f6;
+    --text: #f0f0f8;
+    --muted: #8888a0;
+    --faint: #44445a;
+    --ff-display: 'Black Han Sans', sans-serif;
+    --ff-body: 'Barlow', sans-serif;
+    --ff-cond: 'Barlow Condensed', sans-serif;
+  }
+
+  body {
+    background: var(--black);
+    color: var(--text);
+    font-family: var(--ff-body);
+    font-size: 14px;
+    line-height: 1.5;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ── Scanline texture ── */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,0.08) 2px, rgba(0,0,0,0.08) 4px);
+    pointer-events: none;
+    z-index: 9999;
+  }
+
+  /* ── Header ── */
+  .header {
+    background: var(--deep);
+    border-bottom: 2px solid var(--red);
+    padding: 0 24px;
+    height: 60px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+
+  .header-logo {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .logo-icon {
+    width: 36px;
+    height: 36px;
+    background: var(--red);
+    border-radius: 4px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 20px;
+    animation: pulse-red 2s ease-in-out infinite;
+  }
+
+  @keyframes pulse-red {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(232,35,58,0.4); }
+    50% { box-shadow: 0 0 0 8px rgba(232,35,58,0); }
+  }
+
+  .logo-text {
+    font-family: var(--ff-display);
+    font-size: 20px;
+    letter-spacing: 1px;
+    color: var(--text);
+  }
+
+  .logo-text span { color: var(--red); }
+
+  .header-status {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+  }
+
+  .status-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--faint);
+    display: inline-block;
+    margin-right: 6px;
+  }
+
+  .status-dot.live { background: var(--green); animation: blink 1.5s ease-in-out infinite; }
+  .status-dot.warn { background: var(--amber); }
+
+  @keyframes blink {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.3; }
+  }
+
+  .btn {
+    background: transparent;
+    border: 1.5px solid var(--border2);
+    color: var(--text);
+    padding: 7px 16px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-family: var(--ff-body);
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+    transition: all 0.15s;
+    white-space: nowrap;
+  }
+
+  .btn:hover { background: rgba(255,255,255,0.08); border-color: var(--border2); }
+  .btn:active { transform: scale(0.97); }
+  .btn.btn-red { background: var(--red); border-color: var(--red); color: #fff; }
+  .btn.btn-red:hover { background: #cc1f33; border-color: #cc1f33; }
+  .btn.btn-amber { background: var(--amber); border-color: var(--amber); color: #000; }
+  .btn.btn-amber:hover { background: #d88a00; }
+  .btn.btn-green { background: var(--green); border-color: var(--green); color: #000; }
+  .btn.btn-green:hover { background: #16a34a; }
+  .btn.btn-sm { padding: 5px 10px; font-size: 11px; }
+  .btn.btn-icon { padding: 7px 10px; font-size: 16px; }
+
+  /* ── Layout ── */
+  .layout {
+    display: grid;
+    grid-template-columns: 340px 1fr 300px;
+    grid-template-rows: auto;
+    gap: 0;
+    min-height: calc(100vh - 60px);
+  }
+
+  .sidebar-left { border-right: 1px solid var(--border); padding: 20px; display: flex; flex-direction: column; gap: 16px; }
+  .main-content { padding: 20px; display: flex; flex-direction: column; gap: 16px; overflow-y: auto; }
+  .sidebar-right { border-left: 1px solid var(--border); padding: 20px; display: flex; flex-direction: column; gap: 16px; overflow-y: auto; }
+
+  /* ── Card ── */
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 16px;
+  }
+
+  .card-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 14px;
+  }
+
+  .card-title {
+    font-family: var(--ff-cond);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  /* ── Now Playing ── */
+  .now-playing-art {
+    width: 100%;
+    aspect-ratio: 1;
+    border-radius: 6px;
+    background: var(--card2);
+    margin-bottom: 14px;
+    overflow: hidden;
+    position: relative;
+  }
+
+  .now-playing-art img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    transition: opacity 0.3s;
+  }
+
+  .now-playing-art .placeholder {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 64px;
+    color: var(--faint);
+  }
+
+  .vinyl-spin {
+    animation: spin 4s linear infinite;
+  }
+
+  @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+
+  .track-name {
+    font-family: var(--ff-display);
+    font-size: 18px;
+    line-height: 1.2;
+    color: var(--text);
+    margin-bottom: 4px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .track-artist {
+    font-size: 13px;
+    color: var(--red);
+    font-weight: 600;
+    margin-bottom: 2px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .track-album {
+    font-size: 12px;
+    color: var(--muted);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* ── Progress bar ── */
+  .progress-wrap {
+    margin-top: 12px;
+  }
+
+  .progress-bar {
+    height: 3px;
+    background: var(--faint);
+    border-radius: 2px;
+    overflow: hidden;
+    margin-bottom: 4px;
+  }
+
+  .progress-fill {
+    height: 100%;
+    background: var(--red);
+    border-radius: 2px;
+    transition: width 1s linear;
+  }
+
+  .progress-times {
+    display: flex;
+    justify-content: space-between;
+    font-size: 11px;
+    color: var(--muted);
+    font-family: var(--ff-body);
+    font-weight: 500;
+  }
+
+  /* ── Playback controls ── */
+  .playback-controls {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    margin-top: 14px;
+  }
+
+  .ctrl-btn {
+    background: transparent;
+    border: none;
+    color: var(--muted);
+    font-size: 20px;
+    cursor: pointer;
+    padding: 6px;
+    border-radius: 4px;
+    transition: all 0.15s;
+    line-height: 1;
+  }
+
+  .ctrl-btn:hover { color: var(--text); background: rgba(255,255,255,0.06); }
+  .ctrl-btn.primary { font-size: 28px; color: var(--text); background: var(--red); border-radius: 50%; width: 48px; height: 48px; display: flex; align-items: center; justify-content: center; }
+  .ctrl-btn.primary:hover { background: #cc1f33; }
+
+  /* ── Volume ── */
+  .volume-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 10px;
+  }
+
+  .volume-row input[type=range] {
+    flex: 1;
+    height: 3px;
+    accent-color: var(--red);
+    cursor: pointer;
+  }
+
+  /* ── History list ── */
+  .history-list {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    max-height: 400px;
+    overflow-y: auto;
+  }
+
+  .history-list::-webkit-scrollbar { width: 4px; }
+  .history-list::-webkit-scrollbar-track { background: transparent; }
+  .history-list::-webkit-scrollbar-thumb { background: var(--faint); border-radius: 2px; }
+
+  .history-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 10px;
+    border-radius: 5px;
+    border: 1px solid transparent;
+    transition: background 0.1s;
+    cursor: default;
+  }
+
+  .history-item:hover { background: var(--card2); border-color: var(--border); }
+
+  .history-num {
+    font-family: var(--ff-cond);
+    font-size: 11px;
+    color: var(--faint);
+    width: 22px;
+    text-align: right;
+    flex-shrink: 0;
+    font-weight: 700;
+  }
+
+  .history-thumb {
+    width: 36px;
+    height: 36px;
+    border-radius: 3px;
+    background: var(--card2);
+    flex-shrink: 0;
+    overflow: hidden;
+  }
+
+  .history-thumb img { width: 100%; height: 100%; object-fit: cover; }
+
+  .history-info { flex: 1; min-width: 0; }
+  .history-info .hn { font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .history-info .ha { font-size: 11px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  .history-time {
+    font-size: 10px;
+    color: var(--faint);
+    flex-shrink: 0;
+  }
+
+  /* ── Bingo ── */
+  .bingo-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    background: var(--red-dim);
+    color: #ff6b7a;
+    border: 1px solid var(--red-dim);
+    padding: 2px 8px;
+    border-radius: 3px;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+  }
+
+  .bingo-badge.active { background: rgba(34,197,94,0.15); color: var(--green); border-color: rgba(34,197,94,0.3); }
+
+  .bingo-track-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(90px, 1fr));
+    gap: 6px;
+    max-height: 300px;
+    overflow-y: auto;
+    margin-top: 10px;
+  }
+
+  .bingo-tile {
+    background: var(--card2);
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    padding: 8px 6px;
+    text-align: center;
+    font-size: 10px;
+    line-height: 1.3;
+    overflow: hidden;
+    cursor: default;
+    transition: border-color 0.2s;
+  }
+
+  .bingo-tile:hover { border-color: var(--red); }
+  .bingo-tile .bt-num { font-family: var(--ff-display); font-size: 18px; color: var(--red); line-height: 1; margin-bottom: 3px; }
+  .bingo-tile .bt-name { color: var(--text); font-weight: 600; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  .bingo-tile .bt-artist { color: var(--muted); font-size: 9px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 2px; }
+
+  /* ── Playlist form ── */
+  .form-group { margin-bottom: 12px; }
+  .form-label { display: block; font-size: 11px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: var(--muted); margin-bottom: 5px; }
+
+  .form-input, .form-select, .form-textarea {
+    width: 100%;
+    background: var(--deep);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 8px 12px;
+    border-radius: 4px;
+    font-family: var(--ff-body);
+    font-size: 13px;
+    outline: none;
+    transition: border-color 0.15s;
+  }
+
+  .form-input:focus, .form-select:focus, .form-textarea:focus {
+    border-color: var(--red);
+  }
+
+  .form-select option { background: var(--deep); }
+  .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+  /* ── Agent console ── */
+  .agent-input-wrap {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+
+  .agent-input {
+    flex: 1;
+    background: var(--deep);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 8px 12px;
+    border-radius: 4px;
+    font-family: var(--ff-body);
+    font-size: 13px;
+    outline: none;
+  }
+
+  .agent-input:focus { border-color: var(--amber); }
+
+  .agent-log {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    max-height: 200px;
+    overflow-y: auto;
+  }
+
+  .agent-entry {
+    display: flex;
+    gap: 8px;
+    padding: 6px 8px;
+    border-radius: 4px;
+    background: var(--deep);
+    border-left: 2px solid var(--faint);
+    font-size: 12px;
+    line-height: 1.4;
+  }
+
+  .agent-entry.ai-agent { border-left-color: var(--amber); }
+  .agent-entry.bingo { border-left-color: var(--green); }
+  .agent-entry.playback { border-left-color: var(--blue); }
+  .agent-entry.tracker { border-left-color: var(--red); }
+
+  .agent-tag {
+    font-family: var(--ff-cond);
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: var(--muted);
+    white-space: nowrap;
+    padding-top: 1px;
+  }
+
+  .agent-msg { color: var(--text); flex: 1; }
+  .agent-time { font-size: 10px; color: var(--faint); white-space: nowrap; flex-shrink: 0; }
+
+  /* ── Playlists ── */
+  .playlist-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px;
+    background: var(--card2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    margin-bottom: 6px;
+    cursor: pointer;
+    transition: border-color 0.15s;
+    text-decoration: none;
+  }
+
+  .playlist-item:hover { border-color: var(--red); }
+
+  .playlist-icon {
+    width: 36px;
+    height: 36px;
+    background: var(--red-dim);
+    border-radius: 4px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 18px;
+    flex-shrink: 0;
+  }
+
+  .playlist-info { flex: 1; min-width: 0; }
+  .playlist-name { font-size: 13px; font-weight: 600; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .playlist-meta { font-size: 11px; color: var(--muted); }
+
+  /* ── Tabs ── */
+  .tabs { display: flex; gap: 2px; background: var(--deep); border-radius: 5px; padding: 3px; margin-bottom: 14px; }
+  .tab { flex: 1; text-align: center; padding: 6px 4px; border-radius: 3px; font-size: 11px; font-weight: 700; letter-spacing: 0.5px; text-transform: uppercase; cursor: pointer; color: var(--muted); transition: all 0.15s; border: none; background: transparent; font-family: var(--ff-body); }
+  .tab.active { background: var(--card); color: var(--text); }
+
+  /* ── Sections ── */
+  .section { display: none; }
+  .section.active { display: block; }
+
+  /* ── Creating spinner ── */
+  .spinner { display: inline-block; width: 14px; height: 14px; border: 2px solid var(--faint); border-top-color: var(--red); border-radius: 50%; animation: spin 0.8s linear infinite; vertical-align: middle; }
+
+  /* ── Toast ── */
+  #toast {
+    position: fixed;
+    bottom: 24px;
+    right: 24px;
+    background: var(--card);
+    border: 1px solid var(--border2);
+    color: var(--text);
+    padding: 12px 18px;
+    border-radius: 6px;
+    font-size: 13px;
+    font-weight: 500;
+    z-index: 9998;
+    opacity: 0;
+    transform: translateY(10px);
+    transition: all 0.25s;
+    max-width: 300px;
+    pointer-events: none;
+  }
+
+  #toast.show { opacity: 1; transform: translateY(0); }
+  #toast.success { border-left: 3px solid var(--green); }
+  #toast.error { border-left: 3px solid var(--red); }
+  #toast.info { border-left: 3px solid var(--amber); }
+
+  /* ── Auth screen ── */
+  .auth-screen {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: calc(100vh - 60px);
+    gap: 24px;
+    text-align: center;
+  }
+
+  .auth-title { font-family: var(--ff-display); font-size: 48px; color: var(--text); line-height: 1; }
+  .auth-title span { color: var(--red); }
+  .auth-subtitle { color: var(--muted); font-size: 16px; max-width: 400px; }
+
+  .auth-bg {
+    position: fixed;
+    inset: 0;
+    background: radial-gradient(ellipse at 50% 60%, rgba(232,35,58,0.08) 0%, transparent 60%);
+    pointer-events: none;
+    z-index: -1;
+  }
+
+  /* ── Responsive helper ── */
+  .tag {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 3px;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+  }
+
+  .tag-red { background: rgba(232,35,58,0.15); color: #ff6b7a; }
+  .tag-amber { background: rgba(245,158,11,0.15); color: #fcd34d; }
+  .tag-green { background: rgba(34,197,94,0.15); color: #4ade80; }
+  .tag-blue { background: rgba(59,130,246,0.15); color: #93c5fd; }
+
+  .divider { border: none; border-top: 1px solid var(--border); margin: 4px 0; }
+
+  .empty-state { text-align: center; padding: 32px 16px; color: var(--muted); font-size: 13px; }
+  .empty-state .es-icon { font-size: 36px; margin-bottom: 8px; opacity: 0.4; }
+
+  .agent-response-bubble {
+    background: rgba(245,158,11,0.08);
+    border: 1px solid rgba(245,158,11,0.2);
+    border-radius: 6px;
+    padding: 10px 12px;
+    font-size: 13px;
+    color: var(--text);
+    margin-bottom: 10px;
+    line-height: 1.5;
+    display: none;
+  }
+
+  .stat-row { display: flex; gap: 8px; margin-bottom: 12px; }
+  .stat-box { flex: 1; background: var(--deep); border: 1px solid var(--border); border-radius: 5px; padding: 10px 12px; text-align: center; }
+  .stat-box .sv { font-family: var(--ff-display); font-size: 22px; color: var(--text); line-height: 1; }
+  .stat-box .sl { font-size: 10px; color: var(--muted); font-weight: 700; letter-spacing: 1px; text-transform: uppercase; margin-top: 2px; }
+
+  .rockicon { font-style: normal; }
+</style>
+</head>
+<body>
+
+<div class="auth-bg"></div>
+
+<!-- Header -->
+<header class="header">
+  <div class="header-logo">
+    <div class="logo-icon">🎸</div>
+    <div class="logo-text">ROCK<span>&amp;</span>ROLL BINGO</div>
+    <span style="font-size:11px;color:var(--muted);margin-left:4px;font-weight:600;">AI DASHBOARD</span>
+  </div>
+  <div class="header-status">
+    <span id="spotify-status" style="font-size:12px;color:var(--muted);">
+      <span class="status-dot" id="spotify-dot"></span>
+      <span id="spotify-status-text">Checking...</span>
+    </span>
+    <span id="bingo-status" style="font-size:12px;color:var(--muted);">
+      <span class="status-dot" id="bingo-dot"></span>
+      <span id="bingo-status-text">No Session</span>
+    </span>
+    <button class="btn btn-red btn-sm" onclick="window.location='/login'">🎵 Connect Spotify</button>
+  </div>
+</header>
+
+<!-- Main: Auth Screen (shown when not connected) -->
+<div id="auth-screen" class="auth-screen" style="display:none;">
+  <div class="auth-title">ROCK &amp; ROLL<br><span>BINGO</span></div>
+  <p class="auth-subtitle">AI-powered Spotify dashboard for your rock bingo nights. Connect Spotify to get started.</p>
+  <button class="btn btn-red" style="font-size:16px;padding:14px 32px;" onclick="window.location='/login'">🎸 Connect Spotify</button>
+  <p style="color:var(--faint);font-size:12px;">Make sure Spotify is playing on a device</p>
+</div>
+
+<!-- Main: Dashboard (shown when connected) -->
+<div id="dashboard" class="layout">
+
+  <!-- LEFT: Now Playing + Bingo Controls -->
+  <aside class="sidebar-left">
+
+    <!-- Now Playing -->
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title">Now Playing</span>
+        <span id="play-badge" class="bingo-badge">PAUSED</span>
+      </div>
+      <div class="now-playing-art" id="art-wrap">
+        <div class="placeholder" id="art-placeholder">🎸</div>
+        <img id="art-img" src="" alt="" style="display:none;" />
+      </div>
+      <div class="track-name" id="track-name">—</div>
+      <div class="track-artist" id="track-artist">—</div>
+      <div class="track-album" id="track-album">—</div>
+      <div class="progress-wrap">
+        <div class="progress-bar"><div class="progress-fill" id="progress-fill" style="width:0%"></div></div>
+        <div class="progress-times"><span id="progress-cur">0:00</span><span id="progress-dur">0:00</span></div>
+      </div>
+      <div class="playback-controls">
+        <button class="ctrl-btn" title="Previous" onclick="playbackCtrl('previous')">⏮</button>
+        <button class="ctrl-btn" title="Shuffle" id="shuffle-btn" onclick="toggleShuffle()">🔀</button>
+        <button class="ctrl-btn primary" id="play-pause-btn" onclick="togglePlay()">▶</button>
+        <button class="ctrl-btn" title="Next" onclick="playbackCtrl('next')">⏭</button>
+        <button class="ctrl-btn" title="Open in Spotify" id="spotify-open-btn" onclick="openInSpotify()" style="font-size:14px;">🔗</button>
+      </div>
+      <div class="volume-row">
+        <span style="font-size:14px;color:var(--muted);">🔈</span>
+        <input type="range" min="0" max="100" value="70" id="volume-slider" oninput="setVolume(this.value)" />
+        <span style="font-size:11px;color:var(--muted);min-width:28px;text-align:right;" id="vol-label">70%</span>
+      </div>
+    </div>
+
+    <!-- Stats -->
+    <div class="stat-row">
+      <div class="stat-box">
+        <div class="sv" id="stat-played">0</div>
+        <div class="sl">Played</div>
+      </div>
+      <div class="stat-box">
+        <div class="sv" id="stat-session">—</div>
+        <div class="sl">Session</div>
+      </div>
+      <div class="stat-box">
+        <div class="sv" id="stat-playlists">0</div>
+        <div class="sl">Playlists</div>
+      </div>
+    </div>
+
+    <!-- Bingo Session Control -->
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title">🎯 Bingo Session</span>
+        <span id="bingo-badge-card" class="bingo-badge">INACTIVE</span>
+      </div>
+      <div id="bingo-controls">
+        <div class="form-group">
+          <label class="form-label">Session Name</label>
+          <input type="text" class="form-input" id="bingo-name" value="Rock Bingo Night" />
+        </div>
+        <div style="display:flex;gap:8px;">
+          <button class="btn btn-green" style="flex:1;" onclick="startBingo()">▶ Start</button>
+          <button class="btn btn-red btn-sm" onclick="stopBingo()">■ Stop</button>
+          <button class="btn btn-sm" onclick="clearBingo()" title="Clear history">🗑</button>
+        </div>
+      </div>
+    </div>
+
+  </aside>
+
+  <!-- CENTER: History + Bingo Board -->
+  <main class="main-content">
+
+    <!-- Tabs -->
+    <div class="tabs">
+      <button class="tab active" onclick="switchTab('history')">Play History</button>
+      <button class="tab" onclick="switchTab('bingo')">Bingo Board</button>
+      <button class="tab" onclick="switchTab('playlists')">Playlists</button>
+    </div>
+
+    <!-- History Section -->
+    <div id="tab-history" class="section active">
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">🎵 Play History</span>
+          <div style="display:flex;gap:6px;">
+            <button class="btn btn-sm" onclick="refreshHistory()">↻ Refresh</button>
+            <button class="btn btn-sm" onclick="clearHistory()" style="color:#ff6b7a;">🗑 Clear</button>
+          </div>
+        </div>
+        <div class="history-list" id="history-list">
+          <div class="empty-state"><div class="es-icon">🎸</div>No tracks yet. Start playing some rock!</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bingo Board Section -->
+    <div id="tab-bingo" class="section">
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">🎯 Bingo Board</span>
+          <span id="bingo-session-label" class="tag tag-red">No Active Session</span>
+        </div>
+        <div id="bingo-board">
+          <div class="empty-state"><div class="es-icon">🎯</div>Start a bingo session to track songs</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Playlists Section -->
+    <div id="tab-playlists" class="section">
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">🎸 Created Playlists</span>
+          <button class="btn btn-sm" onclick="loadSpotifyPlaylists()">↻ Load from Spotify</button>
+        </div>
+        <div id="playlists-list">
+          <div class="empty-state"><div class="es-icon">🎵</div>No playlists created yet. Use the AI Playlist Builder →</div>
+        </div>
+      </div>
+    </div>
+
+  </main>
+
+  <!-- RIGHT: AI Agent + Playlist Builder -->
+  <aside class="sidebar-right">
+
+    <!-- AI Agent -->
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title">🤖 AI Rock Agent</span>
+        <span class="tag tag-amber">CLAUDE</span>
+      </div>
+      <div class="agent-response-bubble" id="agent-response"></div>
+      <div class="agent-input-wrap">
+        <input type="text" class="agent-input" id="agent-cmd" placeholder="e.g. create a 70s rock playlist..." onkeydown="if(event.key==='Enter')sendAgentCommand()" />
+        <button class="btn btn-amber btn-sm" onclick="sendAgentCommand()">→</button>
+      </div>
+      <div class="agent-log" id="agent-log">
+        <div class="empty-state" style="padding:12px;">Agent log will appear here</div>
+      </div>
+    </div>
+
+    <!-- AI Playlist Builder -->
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title">🎸 AI Playlist Builder</span>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Playlist Name</label>
+        <input type="text" class="form-input" id="pl-name" placeholder="Classic Rock Bingo Vol. 1" />
+      </div>
+
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Genre</label>
+          <select class="form-select" id="pl-genre">
+            <option value="rock">Rock</option>
+            <option value="classic rock">Classic Rock</option>
+            <option value="hard rock">Hard Rock</option>
+            <option value="heavy metal">Heavy Metal</option>
+            <option value="punk rock">Punk Rock</option>
+            <option value="alternative rock">Alt Rock</option>
+            <option value="blues rock">Blues Rock</option>
+            <option value="progressive rock">Prog Rock</option>
+            <option value="glam rock">Glam Rock</option>
+            <option value="grunge">Grunge</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Era</label>
+          <select class="form-select" id="pl-era">
+            <option value="mixed">All Eras</option>
+            <option value="60s">60s</option>
+            <option value="70s">70s</option>
+            <option value="80s">80s</option>
+            <option value="90s">90s</option>
+            <option value="2000s">2000s</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Mood</label>
+          <select class="form-select" id="pl-mood">
+            <option value="energetic">Energetic</option>
+            <option value="anthemic">Anthemic</option>
+            <option value="mellow">Mellow</option>
+            <option value="aggressive">Aggressive</option>
+            <option value="euphoric">Euphoric</option>
+            <option value="dark">Dark</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Tracks</label>
+          <input type="number" class="form-input" id="pl-count" value="25" min="5" max="100" />
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Seed Artist (optional)</label>
+        <input type="text" class="form-input" id="pl-artist" placeholder="e.g. Led Zeppelin" />
+      </div>
+
+      <button class="btn btn-red" style="width:100%;" id="create-pl-btn" onclick="createPlaylist()">
+        🎸 Create AI Playlist
+      </button>
+
+      <hr class="divider" style="margin:14px 0;" />
+
+      <div class="card-title" style="margin-bottom:10px;">QUICK PRESETS</div>
+      <div style="display:flex;flex-wrap:wrap;gap:6px;">
+        <button class="btn btn-sm" onclick="loadPreset('70s Rock Bingo','classic rock','70s','anthemic',25)">70s Classics</button>
+        <button class="btn btn-sm" onclick="loadPreset('80s Hair Metal','glam rock','80s','energetic',25)">80s Hair Metal</button>
+        <button class="btn btn-sm" onclick="loadPreset('90s Grunge Bingo','grunge','90s','aggressive',25)">90s Grunge</button>
+        <button class="btn btn-sm" onclick="loadPreset('Power Ballads','rock','mixed','mellow',20)">Power Ballads</button>
+        <button class="btn btn-sm" onclick="loadPreset('Rock Anthems','classic rock','mixed','anthemic',30)">Rock Anthems</button>
+        <button class="btn btn-sm" onclick="loadPreset('Metal Madness','heavy metal','mixed','aggressive',25)">Metal Madness</button>
+      </div>
+    </div>
+
+  </aside>
+</div>
+
+<!-- Toast -->
+<div id="toast"></div>
+
+<script>
+// ── State ──
+let isPlaying = false;
+let currentTrackId = null;
+let shuffleOn = false;
+let currentSpotifyUrl = null;
+let pollingInterval = null;
+let agentLogData = [];
+
+// ── Init ──
+async function init() {
+  const status = await apiGet('/api/status');
+  if (!status) return;
+
+  if (!status.authenticated) {
+    document.getElementById('auth-screen').style.display = 'flex';
+    document.getElementById('dashboard').style.display = 'none';
+    updateStatusHeader(false, null);
+    return;
+  }
+
+  document.getElementById('auth-screen').style.display = 'none';
+  document.getElementById('dashboard').style.display = 'grid';
+  updateStatusHeader(true, null);
+
+  await refreshAll();
+  startPolling();
+}
+
+function startPolling() {
+  if (pollingInterval) clearInterval(pollingInterval);
+  pollingInterval = setInterval(refreshNowPlaying, 3000);
+  setInterval(refreshAgentLog, 5000);
+}
+
+async function refreshAll() {
+  await Promise.all([
+    refreshNowPlaying(),
+    refreshHistory(),
+    refreshBingo(),
+    refreshPlaylists(),
+    refreshAgentLog(),
+  ]);
+}
+
+// ── API helpers ──
+async function apiGet(url) {
+  try {
+    const r = await fetch(url);
+    return await r.json();
+  } catch(e) { return null; }
+}
+
+async function apiPost(url, body = {}) {
+  try {
+    const r = await fetch(url, { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(body) });
+    return await r.json();
+  } catch(e) { return null; }
+}
+
+async function apiDelete(url) {
+  try {
+    const r = await fetch(url, { method: 'DELETE' });
+    return await r.json();
+  } catch(e) { return null; }
+}
+
+// ── Status header ──
+function updateStatusHeader(connected, bingo) {
+  const dot = document.getElementById('spotify-dot');
+  const text = document.getElementById('spotify-status-text');
+  dot.className = 'status-dot' + (connected ? ' live' : '');
+  text.textContent = connected ? 'Spotify Connected' : 'Not Connected';
+}
+
+function updateBingoStatus(sessionId) {
+  const dot = document.getElementById('bingo-dot');
+  const text = document.getElementById('bingo-status-text');
+  dot.className = 'status-dot' + (sessionId ? ' live' : '');
+  text.textContent = sessionId ? `Session: ${sessionId}` : 'No Session';
+  document.getElementById('bingo-badge-card').textContent = sessionId ? 'ACTIVE' : 'INACTIVE';
+  document.getElementById('bingo-badge-card').className = 'bingo-badge' + (sessionId ? ' active' : '');
+}
+
+// ── Now Playing ──
+async function refreshNowPlaying() {
+  const data = await apiGet('/api/now-playing');
+  if (!data) return;
+
+  const track = data.track;
+  if (!track) {
+    updateNowPlaying(null);
+    return;
+  }
+
+  updateNowPlaying(track);
+  updateStatusHeader(true, null);
+}
+
+function updateNowPlaying(track) {
+  if (!track) {
+    document.getElementById('track-name').textContent = 'Nothing playing';
+    document.getElementById('track-artist').textContent = '—';
+    document.getElementById('track-album').textContent = '—';
+    document.getElementById('progress-fill').style.width = '0%';
+    document.getElementById('progress-cur').textContent = '0:00';
+    document.getElementById('progress-dur').textContent = '0:00';
+    document.getElementById('play-badge').textContent = 'PAUSED';
+    document.getElementById('play-badge').className = 'bingo-badge';
+    document.getElementById('play-pause-btn').textContent = '▶';
+    isPlaying = false;
+    return;
+  }
+
+  // New track detection for art transition
+  if (track.id !== currentTrackId) {
+    currentTrackId = track.id;
+    const artImg = document.getElementById('art-img');
+    const artPlaceholder = document.getElementById('art-placeholder');
+    if (track.album_art) {
+      artImg.src = track.album_art;
+      artImg.style.display = 'block';
+      artPlaceholder.style.display = 'none';
+    } else {
+      artImg.style.display = 'none';
+      artPlaceholder.style.display = 'flex';
+    }
+  }
+
+  document.getElementById('track-name').textContent = track.name;
+  document.getElementById('track-artist').textContent = track.artists.join(', ');
+  document.getElementById('track-album').textContent = track.album;
+  currentSpotifyUrl = track.spotify_url;
+
+  const pct = track.duration_ms > 0 ? (track.progress_ms / track.duration_ms * 100) : 0;
+  document.getElementById('progress-fill').style.width = pct.toFixed(1) + '%';
+  document.getElementById('progress-cur').textContent = msToTime(track.progress_ms);
+  document.getElementById('progress-dur').textContent = msToTime(track.duration_ms);
+
+  isPlaying = track.is_playing;
+  document.getElementById('play-pause-btn').textContent = isPlaying ? '⏸' : '▶';
+  document.getElementById('play-badge').textContent = isPlaying ? 'LIVE' : 'PAUSED';
+  document.getElementById('play-badge').className = 'bingo-badge' + (isPlaying ? ' active' : '');
+}
+
+function msToTime(ms) {
+  const s = Math.floor(ms / 1000);
+  return `${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;
+}
+
+// ── Playback ──
+async function togglePlay() {
+  await apiPost('/api/playback', { action: isPlaying ? 'pause' : 'play' });
+  setTimeout(refreshNowPlaying, 500);
+}
+
+async function playbackCtrl(action) {
+  await apiPost('/api/playback', { action });
+  setTimeout(refreshNowPlaying, 800);
+}
+
+async function toggleShuffle() {
+  shuffleOn = !shuffleOn;
+  await apiPost('/api/playback', { action: 'shuffle', value: shuffleOn });
+  document.getElementById('shuffle-btn').style.color = shuffleOn ? 'var(--green)' : '';
+  toast(shuffleOn ? 'Shuffle ON 🔀' : 'Shuffle OFF', 'info');
+}
+
+async function setVolume(val) {
+  document.getElementById('vol-label').textContent = val + '%';
+  await apiPost('/api/playback', { action: 'volume', value: parseInt(val) });
+}
+
+function openInSpotify() {
+  if (currentSpotifyUrl) window.open(currentSpotifyUrl, '_blank');
+}
+
+// ── History ──
+async function refreshHistory() {
+  const data = await apiGet('/api/history');
+  if (!data) return;
+
+  document.getElementById('stat-played').textContent = data.count;
+
+  const list = document.getElementById('history-list');
+  if (!data.tracks || data.tracks.length === 0) {
+    list.innerHTML = '<div class="empty-state"><div class="es-icon">🎸</div>No tracks yet. Start playing some rock!</div>';
+    return;
+  }
+
+  list.innerHTML = data.tracks.map((t, i) => `
+    <div class="history-item">
+      <span class="history-num">${i + 1}</span>
+      <div class="history-thumb">${t.album_art ? `<img src="${t.album_art}" alt="" />` : '🎵'}</div>
+      <div class="history-info">
+        <div class="hn">${esc(t.name)}</div>
+        <div class="ha">${esc(t.artists.join(', '))} · ${esc(t.album)}</div>
+      </div>
+      <span class="history-time">${shortTime(t.played_at || t.timestamp)}</span>
+    </div>
+  `).join('');
+}
+
+async function clearHistory() {
+  if (!confirm('Clear play history?')) return;
+  await apiDelete('/api/history');
+  toast('History cleared 🗑', 'success');
+  refreshHistory();
+}
+
+// ── Bingo ──
+async function refreshBingo() {
+  const data = await apiGet('/api/bingo');
+  if (!data) return;
+
+  const sessId = data.active_session;
+  updateBingoStatus(sessId);
+  document.getElementById('stat-session').textContent = sessId || '—';
+
+  const label = document.getElementById('bingo-session-label');
+  if (sessId && data.sessions[sessId]) {
+    const sess = data.sessions[sessId];
+    label.textContent = sess.name;
+    label.className = 'tag tag-green';
+    renderBingoBoard(sess.tracks);
+  } else {
+    label.textContent = 'No Active Session';
+    label.className = 'tag tag-red';
+    document.getElementById('bingo-board').innerHTML = '<div class="empty-state"><div class="es-icon">🎯</div>Start a bingo session to track songs</div>';
+  }
+}
+
+function renderBingoBoard(tracks) {
+  const board = document.getElementById('bingo-board');
+  if (!tracks || tracks.length === 0) {
+    board.innerHTML = '<div class="empty-state"><div class="es-icon">🎵</div>Waiting for tracks...</div>';
+    return;
+  }
+
+  board.innerHTML = `<div class="bingo-track-grid">${tracks.map((t, i) => `
+    <div class="bingo-tile" title="${esc(t.name)} by ${esc(t.artists.join(', '))}">
+      <div class="bt-num">${i + 1}</div>
+      <div class="bt-name">${esc(t.name)}</div>
+      <div class="bt-artist">${esc(t.artists[0] || '')}</div>
+    </div>
+  `).join('')}</div>`;
+}
+
+async function startBingo() {
+  const name = document.getElementById('bingo-name').value || 'Rock Bingo Night';
+  const data = await apiPost('/api/bingo/start', { session_name: name });
+  if (data) {
+    toast(`Bingo session started: ${name} 🎯`, 'success');
+    refreshBingo();
+    switchTab('bingo');
+  }
+}
+
+async function stopBingo() {
+  if (!confirm('Stop current bingo session?')) return;
+  await apiPost('/api/bingo/stop', {});
+  toast('Bingo session ended', 'info');
+  refreshBingo();
+}
+
+async function clearBingo() {
+  const data = await apiGet('/api/bingo');
+  if (data && data.active_session) {
+    if (!confirm('Delete current bingo session?')) return;
+    await apiDelete(`/api/bingo/${data.active_session}`);
+    toast('Bingo session cleared 🗑', 'info');
+    refreshBingo();
+  } else {
+    toast('No active session', 'error');
+  }
+}
+
+// ── Playlists ──
+async function refreshPlaylists() {
+  const data = await apiGet('/api/playlists');
+  if (!data) return;
+
+  document.getElementById('stat-playlists').textContent = data.playlists.length;
+
+  const list = document.getElementById('playlists-list');
+  if (!data.playlists || data.playlists.length === 0) {
+    list.innerHTML = '<div class="empty-state"><div class="es-icon">🎵</div>No playlists created yet. Use the AI Playlist Builder →</div>';
+    return;
+  }
+
+  list.innerHTML = data.playlists.map(p => `
+    <a class="playlist-item" href="${p.url || '#'}" target="_blank">
+      <div class="playlist-icon">🎸</div>
+      <div class="playlist-info">
+        <div class="playlist-name">${esc(p.name)}</div>
+        <div class="playlist-meta">${p.track_count} tracks · ${p.genre} · ${p.era}</div>
+      </div>
+      <span class="tag tag-green" style="font-size:9px;">OPEN</span>
+    </a>
+  `).join('');
+}
+
+async function loadSpotifyPlaylists() {
+  toast('Loading from Spotify...', 'info');
+  const data = await apiGet('/api/playlists/spotify');
+  if (!data || !data.playlists) { toast('Error loading playlists', 'error'); return; }
+
+  const list = document.getElementById('playlists-list');
+  if (data.playlists.length === 0) {
+    list.innerHTML = '<div class="empty-state">No playlists found on Spotify</div>';
+    return;
+  }
+
+  list.innerHTML = data.playlists.map(p => `
+    <a class="playlist-item" href="${p.external_urls?.spotify || '#'}" target="_blank">
+      <div class="playlist-icon">${p.images?.[0] ? `<img src="${p.images[0].url}" style="width:100%;height:100%;object-fit:cover;border-radius:4px;" />` : '🎵'}</div>
+      <div class="playlist-info">
+        <div class="playlist-name">${esc(p.name)}</div>
+        <div class="playlist-meta">${p.tracks?.total || 0} tracks</div>
+      </div>
+    </a>
+  `).join('');
+
+  toast(`Loaded ${data.playlists.length} playlists`, 'success');
+}
+
+async function createPlaylist() {
+  const name = document.getElementById('pl-name').value.trim();
+  if (!name) { toast('Enter a playlist name', 'error'); return; }
+
+  const btn = document.getElementById('create-pl-btn');
+  btn.innerHTML = '<span class="spinner"></span> Creating...';
+  btn.disabled = true;
+
+  const body = {
+    name,
+    genre: document.getElementById('pl-genre').value,
+    era: document.getElementById('pl-era').value,
+    mood: document.getElementById('pl-mood').value,
+    track_count: parseInt(document.getElementById('pl-count').value) || 25,
+    seed_artist: document.getElementById('pl-artist').value.trim() || null,
+  };
+
+  toast(`AI is building "${name}"... 🤖`, 'info');
+
+  const data = await apiPost('/api/playlists/create', body);
+
+  btn.innerHTML = '🎸 Create AI Playlist';
+  btn.disabled = false;
+
+  if (data && data.id) {
+    toast(`Playlist "${name}" created with ${data.track_count} tracks! 🎸`, 'success');
+    refreshPlaylists();
+    if (data.url) window.open(data.url, '_blank');
+  } else {
+    toast('Error creating playlist. Check Spotify connection.', 'error');
+  }
+}
+
+function loadPreset(name, genre, era, mood, count) {
+  document.getElementById('pl-name').value = name;
+  document.getElementById('pl-genre').value = genre;
+  document.getElementById('pl-era').value = era;
+  document.getElementById('pl-mood').value = mood;
+  document.getElementById('pl-count').value = count;
+  toast(`Preset loaded: ${name}`, 'info');
+}
+
+// ── AI Agent ──
+async function sendAgentCommand() {
+  const input = document.getElementById('agent-cmd');
+  const cmd = input.value.trim();
+  if (!cmd) return;
+  input.value = '';
+
+  const bubble = document.getElementById('agent-response');
+  bubble.style.display = 'block';
+  bubble.textContent = '🤖 Thinking...';
+
+  const data = await apiPost('/api/agent/command', { command: cmd });
+
+  if (data && data.response) {
+    bubble.textContent = '🤖 ' + data.response;
+
+    // Auto-execute suggested actions
+    if (data.actions && data.actions.length > 0) {
+      for (const action of data.actions) {
+        await executeAgentAction(action);
+      }
+    }
+  } else {
+    bubble.textContent = '🎸 Rock on! Command received.';
+  }
+
+  refreshAgentLog();
+  setTimeout(refreshAll, 1000);
+}
+
+async function executeAgentAction(action) {
+  switch(action.type) {
+    case 'play': await apiPost('/api/playback', { action: 'play' }); break;
+    case 'pause': await apiPost('/api/playback', { action: 'pause' }); break;
+    case 'next': await apiPost('/api/playback', { action: 'next' }); break;
+    case 'shuffle': await apiPost('/api/playback', { action: 'shuffle', value: true }); break;
+    case 'start_bingo_session':
+      if (action.params?.name) {
+        document.getElementById('bingo-name').value = action.params.name;
+        await startBingo();
+      }
+      break;
+    case 'clear_history': await clearHistory(); break;
+    case 'create_playlist':
+      if (action.params) {
+        Object.keys(action.params).forEach(k => {
+          const el = document.getElementById(`pl-${k}`);
+          if (el) el.value = action.params[k];
+        });
+      }
+      break;
+  }
+}
+
+async function refreshAgentLog() {
+  const data = await apiGet('/api/agent/log');
+  if (!data || !data.log) return;
+
+  const log = document.getElementById('agent-log');
+  if (data.log.length === 0) {
+    log.innerHTML = '<div class="empty-state" style="padding:12px;">Agent log will appear here</div>';
+    return;
+  }
+
+  log.innerHTML = data.log.slice(0, 20).map(e => `
+    <div class="agent-entry ${e.agent}">
+      <span class="agent-tag">${e.agent}</span>
+      <span class="agent-msg">${esc(e.message)}</span>
+      <span class="agent-time">${shortTime(e.timestamp)}</span>
+    </div>
+  `).join('');
+}
+
+// ── Tabs ──
+function switchTab(name) {
+  document.querySelectorAll('.tab').forEach((t, i) => {
+    t.classList.toggle('active', ['history','bingo','playlists'][i] === name);
+  });
+  document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+  document.getElementById(`tab-${name}`).classList.add('active');
+
+  if (name === 'history') refreshHistory();
+  if (name === 'bingo') refreshBingo();
+  if (name === 'playlists') refreshPlaylists();
+}
+
+// ── Toast ──
+let toastTimer;
+function toast(msg, type = 'info') {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.className = `show ${type}`;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.className = ''; }, 3500);
+}
+
+// ── Utils ──
+function esc(s) { return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+
+function shortTime(isoStr) {
+  if (!isoStr) return '';
+  const d = new Date(isoStr);
+  const now = new Date();
+  const diff = (now - d) / 1000;
+  if (diff < 60) return 'just now';
+  if (diff < 3600) return `${Math.floor(diff/60)}m ago`;
+  if (diff < 86400) return `${Math.floor(diff/3600)}h ago`;
+  return d.toLocaleDateString();
+}
+
+// ── Boot ──
+window.addEventListener('load', init);
+</script>
+</body>
+</html>
