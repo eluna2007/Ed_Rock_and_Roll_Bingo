@@ -1,0 +1,27 @@
+version: "3.9"
+
+# Rock & Roll Bingo — single-container stack
+# uvicorn serves directly on port 8888, no reverse proxy needed
+
+services:
+  app:
+    build: .
+    image: rockbingo-app:latest
+    container_name: rockbingo
+    restart: unless-stopped
+    ports:
+      - "8888:8888"   # dashboard accessible on http://<VM_IP>:8888
+    env_file:
+      - .env
+    volumes:
+      - app_data:/app/data   # persist token + bingo state across restarts
+    healthcheck:
+      test: ["CMD", "python", "-c",
+             "import urllib.request; urllib.request.urlopen('http://localhost:8888/healthz')"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 15s
+
+volumes:
+  app_data:

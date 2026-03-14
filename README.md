@@ -1,225 +1,212 @@
 # 🎸 Rock & Roll Bingo AI Dashboard
 
-An agentic AI-powered Spotify dashboard for running **Rock & Roll Bingo nights**. Features real-time now-playing tracking, session-based bingo boards, AI-generated playlists via Claude, and ngrok-accessible web dashboard.
+Agentic AI Spotify dashboard for Rock & Roll Bingo nights.  
+Deployed as a single Docker container on a GCP Compute Engine VM — no nginx, no reverse proxy, no Terraform, no Makefile.
 
 ---
 
-## ✨ Features
+## Architecture
 
-| Feature | Description |
-|---------|-------------|
-| 🎵 **Now Playing** | Real-time track display with album art, progress bar, playback controls |
-| 🎯 **Rock Bingo** | Session-based song tracking with visual bingo tile board |
-| 📜 **Play History** | Persistent history with timestamps, clearable between games |
-| 🤖 **AI Agent** | Claude-powered natural language commands ("make me a 70s rock playlist") |
-| 🎸 **Playlist Builder** | AI-driven playlist creation from genre/mood/era/artist seeds |
-| 🌐 **ngrok Dashboard** | Public URL for sharing the dashboard |
-| ⏯ **Playback Control** | Play/pause/skip/shuffle/volume from the dashboard |
+```
+Your laptop                    GCP Compute Engine VM
+                               (e2-micro · Debian 12 · $7/mo)
+  deploy.sh          SSH/SCP  ┌──────────────────────────────┐
+  docker build  ─────────────▶│  docker compose up           │
+  gcloud scp                  │                              │
+                              │  ┌────────────────────────┐  │
+  Browser        :8888        │  │  rockbingo container   │  │
+  ─────────────────────────── │  │  FastAPI + uvicorn     │  │
+                              │  │  port 8888             │  │
+                              │  └────────────────────────┘  │
+                              └──────────────────────────────┘
+                                       │           │
+                                  Spotify API  Anthropic API
+```
+
+One container. One port. GCP firewall rule lets traffic in. That's it.
 
 ---
 
-## 🚀 Quick Start
-
-### 1. Prerequisites
-
-- Python 3.10+
-- A Spotify Premium account (required for playback control)
-- A Spotify app (free): https://developer.spotify.com/dashboard
-- An ngrok account (free): https://ngrok.com
-- An Anthropic API key (optional, for AI features): https://console.anthropic.com
-
-### 2. Set Up Spotify App
-
-1. Go to https://developer.spotify.com/dashboard
-2. Click **Create App**
-3. Name it "Rock Bingo Dashboard"
-4. Set Redirect URI to `http://localhost:8000/callback` (you'll update this after ngrok starts)
-5. Copy your **Client ID** and **Client Secret**
-
-### 3. Configure Environment
-
-```bash
-# Copy the example config
-cp .env.example .env
-
-# Edit .env with your credentials
-nano .env   # or use any text editor
-```
-
-Fill in:
-```
-SPOTIFY_CLIENT_ID=your_actual_client_id
-SPOTIFY_CLIENT_SECRET=your_actual_client_secret
-ANTHROPIC_API_KEY=your_anthropic_key        # optional
-NGROK_AUTHTOKEN=your_ngrok_authtoken        # from ngrok dashboard
-```
-
-### 4. Install & Run
-
-```bash
-# Install dependencies
-pip install -r requirements.txt
-
-# Start with ngrok (recommended)
-python run.py
-
-# OR start without ngrok (local only)
-python main.py
-```
-
-### 5. First Time Setup
-
-1. The launcher will display your **ngrok public URL**
-2. Add that URL's `/callback` to your Spotify App's Redirect URIs:
-   - Example: `https://abc123.ngrok-free.app/callback`
-3. Open the dashboard URL in your browser
-4. Click **Connect Spotify** and authorize
-5. Start playing music on Spotify
-6. 🎸 Rock on!
-
----
-
-## 🎮 Running a Bingo Night
-
-### Before the game:
-1. Open the dashboard
-2. Create an AI playlist using the **Playlist Builder** panel
-   - Pick genre, era, mood
-   - Click **Create AI Playlist** → opens directly in Spotify
-3. Start playing the playlist in Spotify
-
-### During the game:
-1. Click **▶ Start** in the Bingo Session panel
-2. Name your session (e.g., "Rock Bingo Night #1")
-3. Songs are automatically tracked as they play
-4. The **Bingo Board** tab shows all played songs as tiles
-5. Players check off songs on their physical bingo cards
-
-### Between rounds:
-1. Click **■ Stop** to end the session
-2. Click **🗑** to clear and start fresh for the next round
-3. Or **Clear History** to wipe the play history too
-
----
-
-## 🤖 AI Agent Commands
-
-Type natural language commands in the AI Agent panel:
-
-```
-"Create a 25-song 70s classic rock playlist"
-"Start a new bingo session called Friday Night Rocks"
-"Make an energetic hard rock playlist with Led Zeppelin as seed"
-"Create a 90s grunge playlist"
-"Shuffle the music"
-"Clear the history"
-```
-
----
-
-## 📡 API Endpoints
-
-All endpoints available via REST:
-
-| Endpoint | Method | Description |
-|----------|--------|-------------|
-| `/` | GET | Dashboard UI |
-| `/login` | GET | Spotify OAuth login |
-| `/api/status` | GET | App status |
-| `/api/now-playing` | GET | Current track |
-| `/api/history` | GET | Play history |
-| `/api/history` | DELETE | Clear history |
-| `/api/bingo` | GET | All bingo sessions |
-| `/api/bingo/start` | POST | Start new session |
-| `/api/bingo/stop` | POST | Stop active session |
-| `/api/bingo/{id}` | DELETE | Delete session |
-| `/api/playback` | POST | Control playback |
-| `/api/playlists/create` | POST | Create AI playlist |
-| `/api/playlists` | GET | Created playlists |
-| `/api/playlists/spotify` | GET | Your Spotify playlists |
-| `/api/agent/command` | POST | AI agent command |
-| `/api/agent/log` | GET | Agent action log |
-| `/api/search` | GET | Search Spotify |
-
-### Example API calls:
-
-```bash
-# Get current track
-curl http://localhost:8000/api/now-playing
-
-# Start bingo session
-curl -X POST http://localhost:8000/api/bingo/start \
-  -H "Content-Type: application/json" \
-  -d '{"session_name": "Friday Bingo"}'
-
-# Create AI playlist
-curl -X POST http://localhost:8000/api/playlists/create \
-  -H "Content-Type: application/json" \
-  -d '{
-    "name": "70s Rock Classics",
-    "genre": "classic rock",
-    "era": "70s",
-    "mood": "anthemic",
-    "track_count": 30
-  }'
-
-# Playback control
-curl -X POST http://localhost:8000/api/playback \
-  -H "Content-Type: application/json" \
-  -d '{"action": "next"}'
-
-# AI agent command
-curl -X POST http://localhost:8000/api/agent/command \
-  -H "Content-Type: application/json" \
-  -d '{"command": "create a 25-song 80s hair metal playlist"}'
-```
-
----
-
-## 🏗 Architecture
+## Files
 
 ```
 rockbingo/
-├── main.py          # FastAPI backend + Spotify integration + AI agent
-├── run.py           # ngrok launcher + startup script
-├── requirements.txt # Python dependencies
-├── .env.example     # Configuration template
-├── .env             # Your config (git-ignored)
-├── templates/
-│   └── dashboard.html  # Full dashboard UI
-└── static/          # Static assets (if any)
+├── main.py                 # FastAPI app — Spotify + AI agent
+├── Dockerfile              # Multi-stage Python 3.12 image
+├── docker-compose.yml      # Single service, port 8888
+├── requirements.txt        # fastapi, uvicorn, httpx, python-dotenv
+├── deploy.sh               # Build → SCP → run on GCP VM
+├── teardown.sh             # Delete VM + firewall when done
+├── .env.example            # Config template
+├── .gitignore
+└── templates/
+    └── dashboard.html      # Dashboard UI
 ```
 
-### How it works:
+---
 
-1. **FastAPI** serves the dashboard and REST API
-2. **Background polling** checks Spotify every 3 seconds for the current track
-3. **New tracks** are automatically added to play history and active bingo session
-4. **AI playlist creation** uses Claude to generate smart search queries, then finds matching tracks on Spotify
-5. **AI agent** interprets natural language commands and executes Spotify/dashboard actions
-6. **ngrok** exposes the local server publicly for the Bingo night
+## Setup
+
+### 1. Create a Spotify App
+
+Go to https://developer.spotify.com/dashboard → Create App.  
+Add `http://YOUR_VM_IP:8888/callback` as a Redirect URI (you'll fill in the IP after deploy).
+
+### 2. Configure .env
+
+```bash
+cp .env.example .env
+```
+
+Edit `.env`:
+```
+SPOTIFY_CLIENT_ID=your_client_id
+SPOTIFY_CLIENT_SECRET=your_client_secret
+SPOTIFY_REDIRECT_URI=http://YOUR_VM_IP:8888/callback   # update after deploy
+ANTHROPIC_API_KEY=your_anthropic_key                   # optional, enables AI
+GCP_PROJECT_ID=your-gcp-project-id
+GCP_ZONE=us-central1-a
+```
+
+### 3. Authenticate gcloud
+
+```bash
+gcloud auth login
+gcloud auth application-default login
+```
+
+### 4. Deploy
+
+```bash
+chmod +x deploy.sh
+./deploy.sh
+```
+
+The script will:
+1. Enable the Compute Engine API
+2. Open port 8888 via a firewall rule
+3. Create an `e2-micro` VM with Docker pre-installed via startup script
+4. Build the Docker image locally
+5. SCP the image + files to the VM
+6. Start the container with `docker compose up -d`
+7. Print your dashboard URL and the Spotify Redirect URI to register
+
+### 5. Register the Redirect URI
+
+Copy the `http://<VM_IP>:8888/callback` URL the deploy script prints and add it to your Spotify App settings at https://developer.spotify.com/dashboard.
+
+### 6. Open the dashboard
+
+```
+http://<VM_IP>:8888
+```
+
+Click **Connect Spotify**, authorize, make sure Spotify is playing on a device, and rock on. 🎸
 
 ---
 
-## 🔧 Troubleshooting
+## Day-to-day commands
 
-**"Not authenticated" error**
-→ Click "Connect Spotify" button or visit `/login`
+### View logs
+```bash
+gcloud compute ssh rockbingo-vm --zone=us-central1-a \
+  --command='docker logs -f rockbingo'
+```
 
-**Playback controls not working**
-→ Spotify Premium required; make sure Spotify is open on a device
+### SSH to VM
+```bash
+gcloud compute ssh rockbingo-vm --zone=us-central1-a
+```
 
-**ngrok URL changes every restart**
-→ Upgrade to ngrok free plan for static URLs, or update Redirect URI each time
+### Restart the container
+```bash
+gcloud compute ssh rockbingo-vm --zone=us-central1-a \
+  --command='docker compose -f /opt/rockbingo/docker-compose.yml restart'
+```
 
-**AI features not working**
-→ Set `ANTHROPIC_API_KEY` in `.env`
+### Redeploy after code changes
+```bash
+./deploy.sh
+```
 
-**Tracks not tracking**
-→ Make sure Spotify is actively playing (not paused for too long)
+The script is fully idempotent — re-running it rebuilds the image, SCPs the new version, and restarts the container.
+
+### Stop billing (tear down everything)
+```bash
+./teardown.sh
+```
 
 ---
 
-## 🎸 Rock On!
+## ngrok (optional — for a public URL without a domain)
 
-Built with ❤️ using FastAPI, Spotify Web API, Anthropic Claude, and ngrok.
+If you want a public HTTPS URL without pointing a domain at the VM, run ngrok as a second container alongside the app:
+
+```bash
+# On the VM
+gcloud compute ssh rockbingo-vm --zone=us-central1-a
+
+# Start ngrok sidecar pointing at the app container
+docker run -d --name rockbingo-ngrok \
+  --network container:rockbingo \
+  -e NGROK_AUTHTOKEN=your_ngrok_token \
+  ngrok/ngrok:latest http 8888
+
+# Get the public URL
+docker logs rockbingo-ngrok 2>&1 | grep -o 'https://[^ ]*\.ngrok.*'
+```
+
+Then update `SPOTIFY_REDIRECT_URI` in `/opt/rockbingo/.env` to `https://<ngrok-url>/callback`, update your Spotify App, and restart the app container:
+
+```bash
+docker compose -f /opt/rockbingo/docker-compose.yml restart
+```
+
+---
+
+## AI Agent commands
+
+Type natural language in the Agent panel (requires `ANTHROPIC_API_KEY`):
+
+```
+create a 25-song 70s classic rock playlist
+start a bingo session called Friday Night Rocks
+make an energetic 80s hair metal playlist seeded by Def Leppard
+shuffle the music
+clear the history
+```
+
+---
+
+## Cost
+
+| Resource | Spec | Monthly cost |
+|----------|------|-------------|
+| Compute Engine VM | e2-micro, us-central1 | ~$7 (free tier: 1 e2-micro free/mo) |
+| Persistent disk | 20 GB pd-standard | ~$0.80 |
+| Egress | Minimal (Spotify API calls) | ~$0 |
+| **Total** | | **~$0–8/mo** |
+
+Run `./teardown.sh` between bingo nights to pay nothing when not in use.
+
+---
+
+## Troubleshooting
+
+**Can't reach the dashboard**  
+→ Check the firewall rule exists: `gcloud compute firewall-rules list --filter="name=allow-rockbingo"`
+
+**`INVALID_CLIENT` on Spotify callback**  
+→ The Redirect URI in Spotify's dashboard must exactly match `SPOTIFY_REDIRECT_URI` in `.env`
+
+**Playback controls don't work**  
+→ Spotify Premium required for Web API playback control
+
+**Container not starting**  
+```bash
+gcloud compute ssh rockbingo-vm --zone=us-central1-a \
+  --command='docker compose -f /opt/rockbingo/docker-compose.yml logs'
+```
+
+**Docker not found on VM after creation**  
+→ The startup script takes ~60 seconds on first boot. Wait and retry, or SSH in and run `sudo systemctl status docker`.
