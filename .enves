@@ -1,0 +1,35 @@
+
+# Stage the fix
+git add .env
+
+# Amend the commit
+git commit --amend
+
+# Continue rebase
+git rebase --continue# ── Spotify API 
+─────────────────────────────────────
+# Get these from: https://developer.spotify.com/dashboard
+SPOTIFY_CLIENT_ID=
+SPOTIFY_CLIENT_SECRET=
+
+# This will be updated automatically by run.py when ngrok starts
+SPOTIFY_REDIRECT_URI=https://localhost:8000/callback
+
+# ── Anthropic API (for AI agent + playlist generation) ──
+# Get from: https://console.anthropic.com
+ANTHROPIC_API_KEY=
+
+# ── ngrok ────────────────────────────────────────────
+# Get from: https://dashboard.ngrok.com/get-started/your-authtoken
+NGROK_AUTHTOKEN=
+
+GCP_PROJECT_ID=adept-bastion-157703
+# SSH key you use to connect to the VM (the one already working for you)
+SSH_KEY_PATH=~/.ssh/id_ed25519
+# Your GCP SSH username — typically your local OS username
+# Confirm with: gcloud compute ssh rockbingo-vm --zone=us-central1-a --dry-run
+GCP_SSH_USER=eluna2007
+# ── Server ───────────────────────────────────────────
+PORT=8888
+
+
